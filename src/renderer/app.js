@@ -168,7 +168,7 @@
   function renderLoginGate() {
     return el("div", { class: "login-gate" }, [
       el("div", { class: "login-card" }, [
-        el("div", { class: "login-logo", text: "D" }),
+        el("img", { src: "./icon.png", alt: "Daisy Mod Manager", class: "login-logo-img" }),
         el("h1", { text: "Daisy Mod Manager" }),
         el("p", {
           class: "muted",
@@ -1033,7 +1033,7 @@
       el("div", { class: "shell" }, [
         el("aside", { class: "sidebar" }, [
           el("div", { class: "brand" }, [
-            el("div", { class: "brand-mark", text: "D" }),
+            el("img", { src: "./icon.png", alt: "Daisy Mod Manager", class: "brand-mark-img" }),
             el("div", { class: "brand-meta" }, [
               el("span", { class: "brand-title", text: "Daisy Mod Mgr" }),
               el("span", { class: "brand-sub", text: "v0.2.0 • Core Keeper" }),

@@ -539,6 +539,7 @@ function createWindow() {
     minHeight: 640,
     backgroundColor: "#11131a",
     title: "Daisy Mod Manager",
+    icon: path.join(__dirname, "..", "build", process.platform === "win32" ? "icon.ico" : "icon.png"),
     webPreferences: {
       preload: path.join(__dirname, "preload.js"),
       contextIsolation: true,

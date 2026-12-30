@@ -35,7 +35,8 @@
         "nsis"
       ],
       "artifactName": "DaisyModManager-Setup.exe",
-      "signAndEditExecutable": false
+      "icon": "build/icon.ico",
+      "signExecutable": false
     },
     "nsis": {
       "oneClick": false,
@@ -43,13 +44,17 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "Daisy Mod Manager"
+      "shortcutName": "Daisy Mod Manager",
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "installerHeaderIcon": "build/icon.ico"
     },
     "mac": {
       "target": [
         "dmg"
       ],
       "artifactName": "DaisyModManager-mac.dmg",
+      "icon": "build/icon.png",
       "category": "public.app-category.games"
     },
     "linux": {
@@ -57,11 +62,13 @@
         "AppImage"
       ],
       "artifactName": "DaisyModManager-linux.AppImage",
+      "icon": "build/icon.png",
       "category": "Game"
     },
     "files": [
       "src/**/*",
       "resources/**/*",
+      "build/icon.*",
       "package.json"
     ]
   }

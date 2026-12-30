@@ -138,24 +138,22 @@ body,
   box-shadow: 0 24px 64px rgba(0, 0, 0, 0.5);
 }
 
-.login-logo {
-  width: 46px;
-  height: 46px;
+.login-logo-img {
+  width: 64px;
+  height: 64px;
   margin: 0 auto;
-  border-radius: 13px;
-  background: var(--accent-gradient);
-  color: var(--accent-primary-text);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-weight: 800;
-  font-size: 22px;
-  box-shadow: var(--accent-glow);
+  display: block;
+  object-fit: contain;
+  border-radius: 14px;
+  filter: drop-shadow(0 0 12px rgba(124, 231, 255, 0.35));
 }
 
-[data-theme="boring"] .login-logo {
-  color: var(--text-primary);
-  border: 1px solid var(--border-strong);
+[data-theme="forest"] .login-logo-img {
+  filter: drop-shadow(0 0 12px rgba(24, 184, 92, 0.32));
+}
+
+[data-theme="boring"] .login-logo-img {
+  filter: grayscale(100%) contrast(1.05);
 }
 
 .login-card h1 {
@@ -191,24 +189,22 @@ body,
   padding: 2px 4px;
 }
 
-.brand-mark {
-  width: 32px;
-  height: 32px;
-  border-radius: 10px;
-  background: var(--accent-gradient);
-  color: var(--accent-primary-text);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-weight: 800;
-  font-size: 16px;
+.brand-mark-img {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  object-fit: contain;
+  display: block;
   flex-shrink: 0;
-  box-shadow: var(--accent-glow);
+  filter: drop-shadow(0 0 8px rgba(124, 231, 255, 0.28));
 }
 
-[data-theme="boring"] .brand-mark {
-  color: var(--text-primary);
-  border: 1px solid var(--border-strong);
+[data-theme="forest"] .brand-mark-img {
+  filter: drop-shadow(0 0 8px rgba(24, 184, 92, 0.25));
+}
+
+[data-theme="boring"] .brand-mark-img {
+  filter: grayscale(100%) contrast(1.05);
 }
 
 .brand-meta {
