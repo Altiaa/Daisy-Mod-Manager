@@ -1,7 +1,33 @@
 (function () {
   const api = window.daisyModApi;
 
+  const THEMES = [
+    { id: "trans", label: "Trans", dot: "linear-gradient(135deg, #7CE7FF 0%, #FFA3E5 100%)" },
+    { id: "forest", label: "Forest", dot: "#18B85C" },
+    { id: "boring", label: "Boring", dot: "#D4D4D8" },
+  ];
+
+  const ICONS = {
+    cube: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg>',
+    layers: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M4 12h16M4 17h10"/></svg>',
+    users: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/></svg>',
+    user: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/></svg>',
+    share: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>',
+    play: '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 3 20 12 6 21 6 3"/></svg>',
+    up: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m18 15-6-6-6 6"/></svg>',
+    down: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>',
+  };
+
+  function iconEl(key) {
+    const span = document.createElement("span");
+    span.style.display = "inline-flex";
+    span.style.alignItems = "center";
+    span.innerHTML = ICONS[key] || "";
+    return span;
+  }
+
   const state = {
+    theme: "trans",
     session: { loggedIn: false, user: null, apiBaseUrl: "https://mod.daisy-logs.zip" },
     offlineMode: false,
     activeTab: "mods",
@@ -21,6 +47,20 @@
     banner: null,
     busy: false,
   };
+
+  function applyTheme(next) {
+    const safe = next === "forest" || next === "boring" || next === "trans" ? next : "trans";
+    state.theme = safe;
+    document.documentElement.dataset.theme = safe;
+  }
+
+  async function selectTheme(next) {
+    applyTheme(next);
+    if (api.settings?.setTheme) {
+      await api.settings.setTheme(state.theme).catch(() => {});
+    }
+    render();
+  }
 
   function setBanner(text, tone = "ok") {
     state.banner = { text, tone };
@@ -76,6 +116,27 @@
     return node;
   }
 
+  function renderThemeSwitcher() {
+    return el(
+      "div",
+      { class: "theme-switcher", role: "group", "aria-label": "Theme selector" },
+      THEMES.map((t) =>
+        el(
+          "button",
+          {
+            class: `theme-pill ${state.theme === t.id ? "active" : ""}`,
+            "aria-pressed": state.theme === t.id ? "true" : "false",
+            onclick: () => void selectTheme(t.id),
+          },
+          [
+            el("span", { class: "theme-dot", style: `background:${t.dot}` }),
+            el("span", { text: t.label }),
+          ]
+        )
+      )
+    );
+  }
+
   async function moveMod(modKey, delta) {
     if (!state.scan) return;
     const order = [...state.scan.loadOrder];
@@ -107,10 +168,11 @@
   function renderLoginGate() {
     return el("div", { class: "login-gate" }, [
       el("div", { class: "login-card" }, [
+        el("div", { class: "login-logo", text: "D" }),
         el("h1", { text: "Daisy Mod Manager" }),
         el("p", {
           class: "muted",
-          text: "Sign in with Google to sync mods & load order with friends and teams, and unlock exclusive WorkshopAutoSync downloads.",
+          text: "Sign in with Google to sync mods & load order with friends and teams, save Modpacks, and unlock exclusive WorkshopAutoSync downloads.",
         }),
         state.banner
           ? el("div", { class: `banner ${state.banner.tone}`, text: state.banner.text })
@@ -127,7 +189,7 @@
               const res = await api.auth.loginWithGoogle();
               state.session = await api.auth.getSession();
               state.offlineMode = false;
-              setBanner(`Welcome @${res.user.username || res.user.name}! Invite friends in the Friends tab.`, "ok");
+              setBanner(`Welcome @${res.user.username || res.user.name}!`, "ok");
               await Promise.all([refreshMods(), refreshSocial()]);
             } catch (err) {
               setBanner(`Login failed: ${err.message}`, "error");
@@ -146,6 +208,7 @@
           },
         }),
       ]),
+      el("div", { style: "width:236px" }, [renderThemeSwitcher()]),
     ]);
   }
 
@@ -153,17 +216,18 @@
     if (!diag) return null;
     const items = [];
     for (const d of diag.missingDependencies) {
-      const row = el("div", { class: "banner error row" }, [
-        el("span", { text: d.message }),
-        d.status === "disabled" && d.dependencyKey
-          ? el("button", {
-              class: "btn btn-sm",
-              text: "Enable Dependency",
-              onclick: () => void toggleMod(d.dependencyKey),
-            })
-          : null,
-      ]);
-      items.push(row);
+      items.push(
+        el("div", { class: "banner error row", style: "justify-content:space-between" }, [
+          el("span", { text: d.message }),
+          d.status === "disabled" && d.dependencyKey
+            ? el("button", {
+                class: "btn btn-sm",
+                text: "Enable Dependency",
+                onclick: () => void toggleMod(d.dependencyKey),
+              })
+            : null,
+        ])
+      );
     }
     for (const v of diag.loadOrderViolations) {
       items.push(el("div", { class: "banner warn", text: v.message }));
@@ -176,7 +240,10 @@
     }
 
     if (items.length === 0) {
-      return el("div", { class: "banner ok", text: "All enabled mods are healthy — no missing dependencies, order violations, or incompatibilities." });
+      return el("div", {
+        class: "banner ok",
+        text: "All enabled mods are healthy — no missing dependencies, order violations, or conflicts.",
+      });
     }
     return el("div", { class: "panel" }, [el("h3", { text: `Diagnostics (${items.length})` }), ...items]);
   }
@@ -193,10 +260,56 @@
         m.displayName.toLowerCase().includes(q) ||
         m.category.label.toLowerCase().includes(q)
     );
-
     const hasAutoSync = scan.mods.some((m) => m.name.toLowerCase() === "workshopautosync");
 
     return el("div", { class: "content" }, [
+      el("div", { class: "page-header" }, [
+        el("div", {}, [
+          el("h1", { class: "page-title", text: "Mods & Load Order" }),
+          el("p", {
+            class: "page-subtitle",
+            text: `${scan.gameName} • ${scan.mods.length} mod(s) • Recommended dependency ordering`,
+          }),
+        ]),
+        el("div", { class: "row" }, [
+          el("button", {
+            class: "btn",
+            text: "Pick Folder",
+            onclick: async () => {
+              const res = await api.mods.pickGameFolder();
+              if (!res.canceled && res.scan) {
+                state.scan = res.scan;
+                setBanner("Updated Core Keeper folder.", "ok");
+              }
+            },
+          }),
+          el("button", {
+            class: "btn",
+            text: "Check Updates",
+            onclick: async () => {
+              setBanner("Checking Steam Workshop & Daisy catalog for updates...", "ok");
+              const res = await api.mods.checkUpdates();
+              state.updates = res.results || {};
+              const count = Object.values(state.updates).filter((u) => u.updateAvailable).length;
+              setBanner(
+                res.errors?.length
+                  ? `Checked updates (${count} available). Note: ${res.errors[0]}`
+                  : `Update check complete — ${count} update(s) available.`,
+                count > 0 ? "warn" : "ok"
+              );
+            },
+          }),
+          el("button", {
+            class: "btn btn-secondary",
+            text: "Auto-Sort",
+            onclick: async () => {
+              state.scan = await api.mods.autoSort();
+              setBanner("Applied recommended dependency-aware load order.", "ok");
+            },
+          }),
+        ]),
+      ]),
+
       el("div", { class: "grid-2" }, [
         el("div", { class: "panel" }, [
           el("div", { class: "panel-header" }, [
@@ -208,10 +321,10 @@
           ]),
           el("p", {
             class: "muted",
-            text: "Auto-downloads missing Steam Workshop mods on launch & when joining hosts. Exclusively available inside Daisy Mod Manager.",
+            text: "Auto-downloads missing Steam Workshop mods on launch & when joining friends.",
           }),
           el("button", {
-            class: "btn btn-primary",
+            class: "btn",
             text: hasAutoSync ? "Reinstall / Update WorkshopAutoSync" : "Install WorkshopAutoSync",
             onclick: async () => {
               try {
@@ -227,11 +340,11 @@
         el("div", { class: "panel" }, [
           el("div", { class: "panel-header" }, [
             el("h3", { text: "IndustryLib_by_Daisy + Engineer_by_Daisy" }),
-            el("span", { class: "badge badge-blue", text: "BUNDLED" }),
+            el("span", { class: "badge badge-secondary", text: "BUNDLED" }),
           ]),
           el("p", {
             class: "muted",
-            text: "Bundled into one mod for now. Open the official wiki for recipes, blueprints, and Blocks <-> Lua guides.",
+            text: "Bundled into one mod for now. Open wiki.daisy-logs.zip for recipes & Blocks ↔ Lua guides.",
           }),
           el("div", { class: "row" }, [
             el("button", {
@@ -248,8 +361,8 @@
               },
             }),
             el("button", {
-              class: "btn",
-              text: "Open Wiki",
+              class: "btn btn-ghost",
+              text: "Open Wiki ↗",
               onclick: () => void api.util.openExternal("https://wiki.daisy-logs.zip"),
             }),
           ]),
@@ -260,55 +373,21 @@
 
       el("div", { class: "panel" }, [
         el("div", { class: "panel-header" }, [
-          el("h2", { text: `Mods & Load Order (${scan.mods.length})` }),
-          el("div", { class: "row" }, [
-            el("input", {
-              class: "input",
-              placeholder: "Filter mods...",
-              value: state.filter,
-              oninput: (e) => {
-                state.filter = e.target.value;
-                render();
-              },
-            }),
-            el("button", {
-              class: "btn",
-              text: "Pick Folder",
-              onclick: async () => {
-                const res = await api.mods.pickGameFolder();
-                if (!res.canceled && res.scan) {
-                  state.scan = res.scan;
-                  setBanner("Updated Core Keeper folder.", "ok");
-                }
-              },
-            }),
-            el("button", {
-              class: "btn",
-              text: "Auto-Sort Recommended",
-              onclick: async () => {
-                state.scan = await api.mods.autoSort();
-                setBanner("Applied recommended dependency-aware load order.", "ok");
-              },
-            }),
-            el("button", {
-              class: "btn",
-              text: "Check Updates",
-              onclick: async () => {
-                setBanner("Checking Steam Workshop & Daisy catalog for updates...", "ok");
-                const res = await api.mods.checkUpdates();
-                state.updates = res.results || {};
-                const count = Object.values(state.updates).filter((u) => u.updateAvailable).length;
-                setBanner(
-                  res.errors?.length
-                    ? `Checked updates (${count} available). Note: ${res.errors[0]}`
-                    : `Update check complete — ${count} update(s) available.`,
-                  count > 0 ? "warn" : "ok"
-                );
-              },
-            }),
-          ]),
+          el("h2", { text: `Installed Mods (${filtered.length})` }),
+          el("input", {
+            class: "input",
+            placeholder: "Filter mods...",
+            value: state.filter,
+            oninput: (e) => {
+              state.filter = e.target.value;
+              render();
+            },
+          }),
         ]),
-        el("div", { class: "muted", text: `Game: ${scan.paths.gameDir || "Not detected"}  •  Workshop: ${scan.paths.workshopDir || "Not detected"}` }),
+        el("div", {
+          class: "muted",
+          text: `Game: ${scan.paths.gameDir || "Not detected"}  •  Workshop: ${scan.paths.workshopDir || "Not detected"}`,
+        }),
         filtered.length === 0
           ? el("div", { class: "banner", text: "No mods found. Use 'Pick Folder' or install WorkshopAutoSync above." })
           : el(
@@ -317,11 +396,14 @@
               filtered.map((m, idx) => {
                 const upd = state.updates[m.modKey];
                 return el("div", { class: `mod-row ${m.enabled ? "" : "disabled"}` }, [
-                  el("div", { class: "muted", text: `#${idx + 1}` }),
+                  el("div", { class: "mod-idx", text: `#${idx + 1}` }),
                   el("div", {}, [
                     el("div", { class: "mod-title" }, [
                       el("span", { text: m.displayName || m.name }),
-                      el("span", { class: "badge badge-blue", text: m.category.label }),
+                      el("span", {
+                        class: `badge ${idx < 2 ? "badge-primary" : "badge-secondary"}`,
+                        text: m.category.label.toUpperCase(),
+                      }),
                       el("span", { class: "badge", text: m.source.toUpperCase() }),
                       upd?.updateAvailable
                         ? el("span", { class: "badge badge-warn", text: "UPDATE" })
@@ -333,12 +415,15 @@
                     }),
                   ]),
                   el("div", { class: "row" }, [
-                    el("button", { class: "btn btn-sm", text: "▲", title: "Move up", onclick: () => void moveMod(m.modKey, -1) }),
-                    el("button", { class: "btn btn-sm", text: "▼", title: "Move down", onclick: () => void moveMod(m.modKey, 1) }),
+                    el("button", { class: "btn btn-sm btn-icon", title: "Move up", "aria-label": "Move up", onclick: () => void moveMod(m.modKey, -1) }, [iconEl("up")]),
+                    el("button", { class: "btn btn-sm btn-icon", title: "Move down", "aria-label": "Move down", onclick: () => void moveMod(m.modKey, 1) }, [iconEl("down")]),
                     el("button", { class: "btn btn-sm", text: "Top", onclick: () => void moveMod(m.modKey, "top") }),
                     el("button", {
-                      class: `btn btn-sm ${m.enabled ? "btn-primary" : ""}`,
-                      text: m.enabled ? "Enabled" : "Disabled",
+                      class: `toggle ${m.enabled ? "on" : ""}`,
+                      role: "switch",
+                      "aria-checked": m.enabled ? "true" : "false",
+                      "aria-label": `Toggle ${m.displayName || m.name}`,
+                      title: m.enabled ? "Disable mod" : "Enable mod",
                       onclick: () => void toggleMod(m.modKey),
                     }),
                   ]),
@@ -349,11 +434,237 @@
     ]);
   }
 
+  function renderModpacksTab() {
+    const webBase = state.session.apiBaseUrl || "https://mod.daisy-logs.zip";
+    const nameInput = el("input", { class: "input", placeholder: "Modpack name (e.g. Daisy Co-op Pack)" });
+    const descInput = el("input", { class: "input", placeholder: "Short description (optional)" });
+    const visSelect = el("select", { class: "input" }, [
+      el("option", { value: "public", text: "Public (visible to everyone)" }),
+      el("option", { value: "private", text: "Private (code string only)" }),
+    ]);
+    const searchInput = el("input", {
+      class: "input",
+      placeholder: "Search public modpacks...",
+      value: state.modpackQuery,
+      oninput: (e) => {
+        state.modpackQuery = e.target.value;
+      },
+    });
+    const atLimit = state.myModpackCount >= state.myModpackLimit;
+
+    return el("div", { class: "content" }, [
+      el("div", { class: "page-header" }, [
+        el("div", {}, [
+          el("h1", { class: "page-title", text: "Modpacks" }),
+          el("p", {
+            class: "page-subtitle",
+            text: "Save up to 4 public or private modpacks with exact load order, or browse public packs.",
+          }),
+        ]),
+        state.session.loggedIn
+          ? el("span", {
+              class: `badge ${atLimit ? "badge-warn" : "badge-ok"}`,
+              text: `${state.myModpackCount} / ${state.myModpackLimit} SAVED`,
+            })
+          : null,
+      ]),
+
+      state.session.loggedIn
+        ? el("div", { class: "panel" }, [
+            el("h3", { text: "Save Current Load Order to Profile" }),
+            el("div", { class: "row" }, [
+              nameInput,
+              descInput,
+              visSelect,
+              el("button", {
+                class: "btn btn-primary",
+                disabled: atLimit,
+                text: atLimit ? "Limit Reached (4/4)" : "Save Modpack",
+                onclick: async () => {
+                  try {
+                    const res = await api.modpacks.saveCurrent({
+                      name: nameInput.value.trim(),
+                      description: descInput.value.trim(),
+                      visibility: visSelect.value === "private" ? "private" : "public",
+                    });
+                    await api.util.copyText(res.modpack.modlistCode);
+                    setBanner(
+                      `Saved "${res.modpack.name}" (${res.modpack.visibility.toUpperCase()}) & copied its DMM1: code!`,
+                      "ok"
+                    );
+                    await refreshSocial();
+                    await refreshPublicModpacks();
+                  } catch (err) {
+                    setBanner(err.message, "error");
+                  }
+                },
+              }),
+            ]),
+          ])
+        : el("div", { class: "panel" }, [
+            el("h3", { text: "My Saved Modpacks" }),
+            el("p", { class: "muted", text: "Sign in with Google to save up to 4 public or private modpacks to your profile." }),
+          ]),
+
+      state.session.loggedIn
+        ? el("div", { class: "panel" }, [
+            el("div", { class: "panel-header" }, [
+              el("h3", { text: `My Saved Modpacks (${state.myModpackCount}/${state.myModpackLimit})` }),
+              el("button", { class: "btn btn-sm", text: "Refresh", onclick: () => void refreshSocial() }),
+            ]),
+            state.myModpacks.length === 0
+              ? el("div", { class: "muted", text: "No saved modpacks yet." })
+              : el(
+                  "div",
+                  { class: "mod-list" },
+                  state.myModpacks.map((mp) =>
+                    el("div", { class: "mod-row" }, [
+                      el("div", { class: "mod-idx", text: mp.visibility === "private" ? "PRV" : "PUB" }),
+                      el("div", {}, [
+                        el("div", { class: "mod-title" }, [
+                          el("span", { text: mp.name }),
+                          el("span", {
+                            class: `badge ${mp.visibility === "private" ? "badge-secondary" : "badge-ok"}`,
+                            text: mp.visibility.toUpperCase(),
+                          }),
+                        ]),
+                        el("div", {
+                          class: "mod-meta",
+                          text: `${mp.modCount} mod(s)${mp.description ? ` • ${mp.description}` : ""}`,
+                        }),
+                      ]),
+                      el("div", { class: "row" }, [
+                        el("button", {
+                          class: "btn btn-sm btn-primary",
+                          text: "Apply",
+                          onclick: async () => {
+                            const res = await api.modpacks.apply(mp);
+                            if (res.ok) {
+                              state.scan = res.scan;
+                              setBanner(
+                                `Applied "${mp.name}"! Queued ${res.applied.queuedSteamIds.length} Steam mod(s).`,
+                                "ok"
+                              );
+                            } else setBanner(res.error || "Failed to apply modpack.", "error");
+                          },
+                        }),
+                        el("button", {
+                          class: "btn btn-sm",
+                          text: "Copy Code",
+                          onclick: async () => {
+                            await api.util.copyText(mp.modlistCode);
+                            setBanner(`Copied "${mp.name}" DMM1: string!`, "ok");
+                          },
+                        }),
+                        el("button", {
+                          class: "btn btn-sm",
+                          text: mp.visibility === "public" ? "Make Private" : "Make Public",
+                          onclick: async () => {
+                            try {
+                              await api.modpacks.update(mp.id, {
+                                visibility: mp.visibility === "public" ? "private" : "public",
+                              });
+                              setBanner(`Updated "${mp.name}" visibility.`, "ok");
+                              await refreshSocial();
+                              await refreshPublicModpacks();
+                            } catch (err) {
+                              setBanner(err.message, "error");
+                            }
+                          },
+                        }),
+                        el("button", {
+                          class: "btn btn-sm btn-ghost",
+                          text: "Web ↗",
+                          onclick: () => void api.util.openExternal(`${webBase}/modpack/${encodeURIComponent(mp.slug)}`),
+                        }),
+                        el("button", {
+                          class: "btn btn-sm btn-danger",
+                          text: "Delete",
+                          onclick: async () => {
+                            try {
+                              await api.modpacks.delete(mp.id);
+                              setBanner(`Deleted "${mp.name}".`, "ok");
+                              await refreshSocial();
+                              await refreshPublicModpacks();
+                            } catch (err) {
+                              setBanner(err.message, "error");
+                            }
+                          },
+                        }),
+                      ]),
+                    ])
+                  )
+                ),
+          ])
+        : null,
+
+      el("div", { class: "panel" }, [
+        el("div", { class: "panel-header" }, [
+          el("h2", { text: "Browse Public Modpacks" }),
+          el("div", { class: "row" }, [
+            searchInput,
+            el("button", { class: "btn btn-sm", text: "Search", onclick: () => void refreshPublicModpacks() }),
+          ]),
+        ]),
+        state.publicModpacks.length === 0
+          ? el("div", { class: "muted", text: "No public modpacks found yet." })
+          : el(
+              "div",
+              { class: "mod-list" },
+              state.publicModpacks.map((mp) =>
+                el("div", { class: "mod-row" }, [
+                  el("div", { class: "mod-idx", text: `${mp.modCount}` }),
+                  el("div", {}, [
+                    el("div", { class: "mod-title" }, [
+                      el("span", { text: mp.name }),
+                      el("span", { class: "badge badge-primary", text: `@${mp.authorUsername || "user"}` }),
+                    ]),
+                    el("div", {
+                      class: "mod-meta",
+                      text: `${mp.modCount} mod(s)${mp.description ? ` • ${mp.description}` : ""}`,
+                    }),
+                  ]),
+                  el("div", { class: "row" }, [
+                    el("button", {
+                      class: "btn btn-sm btn-primary",
+                      text: "Apply",
+                      onclick: async () => {
+                        const res = await api.modpacks.apply(mp);
+                        if (res.ok) {
+                          state.scan = res.scan;
+                          setBanner(
+                            `Applied "${mp.name}"! Queued ${res.applied.queuedSteamIds.length} Steam mod(s).`,
+                            "ok"
+                          );
+                        } else setBanner(res.error || "Failed to apply modpack.", "error");
+                      },
+                    }),
+                    el("button", {
+                      class: "btn btn-sm",
+                      text: "Copy Code",
+                      onclick: async () => {
+                        await api.util.copyText(mp.modlistCode);
+                        setBanner(`Copied "${mp.name}" DMM1: string!`, "ok");
+                      },
+                    }),
+                    el("button", {
+                      class: "btn btn-sm btn-ghost",
+                      text: "Web ↗",
+                      onclick: () => void api.util.openExternal(`${webBase}/modpack/${encodeURIComponent(mp.slug)}`),
+                    }),
+                  ]),
+                ])
+              )
+            ),
+      ]),
+    ]);
+  }
+
   function renderTeamsTab() {
     if (!state.session.loggedIn) {
       return el("div", { class: "content" }, [
+        el("h1", { class: "page-title", text: "Teams & Sync" }),
         el("div", { class: "panel" }, [
-          el("h2", { text: "Teams & Sync (Recommended)" }),
           el("p", { class: "muted", text: "Sign in with Google to create teams and sync your exact mods & load order with friends." }),
         ]),
       ]);
@@ -362,11 +673,15 @@
     const nameInput = el("input", { class: "input", placeholder: "New team name (e.g. Core Squad)" });
 
     return el("div", { class: "content" }, [
-      el("div", { class: "panel" }, [
-        el("div", { class: "panel-header" }, [
-          el("h2", { text: "Teams & Sync (Recommended)" }),
-          el("button", { class: "btn btn-sm", text: "Refresh", onclick: () => void refreshSocial() }),
+      el("div", { class: "page-header" }, [
+        el("div", {}, [
+          el("h1", { class: "page-title", text: "Teams & Sync" }),
+          el("p", { class: "page-subtitle", text: "Recommended way to keep every friend on the exact same mod list & load order." }),
         ]),
+        el("button", { class: "btn btn-sm", text: "Refresh", onclick: () => void refreshSocial() }),
+      ]),
+
+      el("div", { class: "panel" }, [
         el("div", { class: "row" }, [
           nameInput,
           el("button", {
@@ -420,7 +735,7 @@
                   : el("div", { class: "row" }, [
                       el("button", {
                         class: "btn btn-primary",
-                        text: "Push My Mods & Load Order",
+                        text: "Push My Mods & Order",
                         onclick: async () => {
                           try {
                             const res = await api.groups.pushSync(g.id);
@@ -439,7 +754,7 @@
                             const res = await api.groups.pullAndApplySync(g.id);
                             state.scan = res.scan;
                             setBanner(
-                              `Synced ${g.name} (rev ${res.revision}). Queued ${res.applied.queuedSteamIds.length} Steam mod(s) for pre-launch download & installed ${res.applied.installedBundled.length} bundle(s).`,
+                              `Synced ${g.name} (rev ${res.revision}). Queued ${res.applied.queuedSteamIds.length} Steam mod(s) & installed ${res.applied.installedBundled.length} bundle(s).`,
                               "ok"
                             );
                           } catch (err) {
@@ -480,8 +795,8 @@
   function renderFriendsTab() {
     if (!state.session.loggedIn) {
       return el("div", { class: "content" }, [
+        el("h1", { class: "page-title", text: "Friends" }),
         el("div", { class: "panel" }, [
-          el("h2", { text: "Friends" }),
           el("p", { class: "muted", text: "Sign in with Google to view your friends and invite them by username." }),
         ]),
       ]);
@@ -489,11 +804,12 @@
 
     const inviteInput = el("input", { class: "input", placeholder: "Friend username (e.g. maya)" });
     return el("div", { class: "content" }, [
+      el("div", { class: "page-header" }, [
+        el("h1", { class: "page-title", text: "Friends" }),
+        el("button", { class: "btn btn-sm", text: "Refresh", onclick: () => void refreshSocial() }),
+      ]),
       el("div", { class: "panel" }, [
-        el("div", { class: "panel-header" }, [
-          el("h2", { text: "Add Friend by Username" }),
-          el("button", { class: "btn btn-sm", text: "Refresh", onclick: () => void refreshSocial() }),
-        ]),
+        el("h3", { text: "Add Friend by Username" }),
         el("div", { class: "row" }, [
           inviteInput,
           el("button", {
@@ -547,7 +863,7 @@
               "div",
               { class: "mod-list" },
               state.friends.friends.map((f) =>
-                el("div", { class: "row", style: "justify-content:space-between" }, [
+                el("div", { class: "mod-row", style: "grid-template-columns:1fr auto" }, [
                   el("span", { text: `@${f.username} — ${f.displayName}` }),
                   el("button", {
                     class: "btn btn-sm btn-danger",
@@ -564,230 +880,10 @@
     ]);
   }
 
-  function renderModpacksTab() {
-    const webBase = state.session.apiBaseUrl || "https://mod.daisy-logs.zip";
-    const nameInput = el("input", { class: "input", placeholder: "Modpack name (e.g. Daisy Co-op Pack)" });
-    const descInput = el("input", { class: "input", placeholder: "Short description (optional)" });
-    const visSelect = el("select", { class: "input" }, [
-      el("option", { value: "public", text: "Public (visible to everyone)" }),
-      el("option", { value: "private", text: "Private (code string only)" }),
-    ]);
-    const searchInput = el("input", {
-      class: "input",
-      placeholder: "Search public modpacks...",
-      value: state.modpackQuery,
-      oninput: (e) => {
-        state.modpackQuery = e.target.value;
-      },
-    });
-    const atLimit = state.myModpackCount >= state.myModpackLimit;
-
-    return el("div", { class: "content" }, [
-      state.session.loggedIn
-        ? el("div", { class: "panel" }, [
-            el("div", { class: "panel-header" }, [
-              el("h2", { text: "Save Current Load Order to Profile" }),
-              el("span", {
-                class: `badge ${atLimit ? "badge-warn" : "badge-ok"}`,
-                text: `${state.myModpackCount} / ${state.myModpackLimit} SAVED`,
-              }),
-            ]),
-            el("p", {
-              class: "muted",
-              text: "Saves your enabled mods and exact load order as a DMM1: string on mod.daisy-logs.zip. Private packs stay hidden from everyone without the code string.",
-            }),
-            el("div", { class: "row" }, [
-              nameInput,
-              descInput,
-              visSelect,
-              el("button", {
-                class: "btn btn-primary",
-                disabled: atLimit,
-                text: atLimit ? "Limit Reached (4/4)" : "Save Modpack",
-                onclick: async () => {
-                  try {
-                    const res = await api.modpacks.saveCurrent({
-                      name: nameInput.value.trim(),
-                      description: descInput.value.trim(),
-                      visibility: visSelect.value === "private" ? "private" : "public",
-                    });
-                    await api.util.copyText(res.modpack.modlistCode);
-                    setBanner(
-                      `Saved "${res.modpack.name}" (${res.modpack.visibility.toUpperCase()}) & copied its DMM1: code!`,
-                      "ok"
-                    );
-                    await refreshSocial();
-                    await refreshPublicModpacks();
-                  } catch (err) {
-                    setBanner(err.message, "error");
-                  }
-                },
-              }),
-            ]),
-          ])
-        : el("div", { class: "panel" }, [
-            el("h2", { text: "My Saved Modpacks" }),
-            el("p", { class: "muted", text: "Sign in with Google to save up to 4 public or private modpacks to your profile." }),
-          ]),
-
-      state.session.loggedIn
-        ? el("div", { class: "panel" }, [
-            el("div", { class: "panel-header" }, [
-              el("h3", { text: `My Saved Modpacks (${state.myModpackCount}/${state.myModpackLimit})` }),
-              el("button", { class: "btn btn-sm", text: "Refresh", onclick: () => void refreshSocial() }),
-            ]),
-            state.myModpacks.length === 0
-              ? el("div", { class: "muted", text: "No saved modpacks yet." })
-              : el(
-                  "div",
-                  { class: "mod-list" },
-                  state.myModpacks.map((mp) =>
-                    el("div", { class: "mod-row" }, [
-                      el("div", { class: "muted", text: mp.visibility === "private" ? "PRIV" : "PUB" }),
-                      el("div", {}, [
-                        el("div", { class: "mod-title" }, [
-                          el("span", { text: mp.name }),
-                          el("span", {
-                            class: `badge ${mp.visibility === "private" ? "badge-warn" : "badge-ok"}`,
-                            text: mp.visibility.toUpperCase(),
-                          }),
-                        ]),
-                        el("div", {
-                          class: "mod-meta",
-                          text: `${mp.modCount} mod(s)${mp.description ? ` • ${mp.description}` : ""}`,
-                        }),
-                      ]),
-                      el("div", { class: "row" }, [
-                        el("button", {
-                          class: "btn btn-sm btn-primary",
-                          text: "Apply",
-                          onclick: async () => {
-                            const res = await api.modpacks.apply(mp);
-                            if (res.ok) {
-                              state.scan = res.scan;
-                              setBanner(
-                                `Applied "${mp.name}"! Queued ${res.applied.queuedSteamIds.length} Steam mod(s).`,
-                                "ok"
-                              );
-                            } else setBanner(res.error || "Failed to apply modpack.", "error");
-                          },
-                        }),
-                        el("button", {
-                          class: "btn btn-sm",
-                          text: "Copy Code",
-                          onclick: async () => {
-                            await api.util.copyText(mp.modlistCode);
-                            setBanner(`Copied "${mp.name}" DMM1: string!`, "ok");
-                          },
-                        }),
-                        el("button", {
-                          class: "btn btn-sm",
-                          text: mp.visibility === "public" ? "Make Private" : "Make Public",
-                          onclick: async () => {
-                            try {
-                              await api.modpacks.update(mp.id, {
-                                visibility: mp.visibility === "public" ? "private" : "public",
-                              });
-                              setBanner(`Updated "${mp.name}" visibility.`, "ok");
-                              await refreshSocial();
-                              await refreshPublicModpacks();
-                            } catch (err) {
-                              setBanner(err.message, "error");
-                            }
-                          },
-                        }),
-                        el("button", {
-                          class: "btn btn-sm",
-                          text: "Open Web",
-                          onclick: () => void api.util.openExternal(`${webBase}/modpack/${encodeURIComponent(mp.slug)}`),
-                        }),
-                        el("button", {
-                          class: "btn btn-sm btn-danger",
-                          text: "Delete",
-                          onclick: async () => {
-                            try {
-                              await api.modpacks.delete(mp.id);
-                              setBanner(`Deleted "${mp.name}".`, "ok");
-                              await refreshSocial();
-                              await refreshPublicModpacks();
-                            } catch (err) {
-                              setBanner(err.message, "error");
-                            }
-                          },
-                        }),
-                      ]),
-                    ])
-                  )
-                ),
-          ])
-        : null,
-
-      el("div", { class: "panel" }, [
-        el("div", { class: "panel-header" }, [
-          el("h2", { text: "Browse Public Modpacks" }),
-          el("div", { class: "row" }, [
-            searchInput,
-            el("button", { class: "btn btn-sm", text: "Search", onclick: () => void refreshPublicModpacks() }),
-          ]),
-        ]),
-        state.publicModpacks.length === 0
-          ? el("div", { class: "muted", text: "No public modpacks found yet." })
-          : el(
-              "div",
-              { class: "mod-list" },
-              state.publicModpacks.map((mp) =>
-                el("div", { class: "mod-row" }, [
-                  el("div", { class: "muted", text: `${mp.modCount}` }),
-                  el("div", {}, [
-                    el("div", { class: "mod-title" }, [
-                      el("span", { text: mp.name }),
-                      el("span", { class: "badge badge-blue", text: `@${mp.authorUsername || "user"}` }),
-                    ]),
-                    el("div", {
-                      class: "mod-meta",
-                      text: `${mp.modCount} mod(s)${mp.description ? ` • ${mp.description}` : ""}`,
-                    }),
-                  ]),
-                  el("div", { class: "row" }, [
-                    el("button", {
-                      class: "btn btn-sm btn-primary",
-                      text: "Apply",
-                      onclick: async () => {
-                        const res = await api.modpacks.apply(mp);
-                        if (res.ok) {
-                          state.scan = res.scan;
-                          setBanner(
-                            `Applied "${mp.name}"! Queued ${res.applied.queuedSteamIds.length} Steam mod(s).`,
-                            "ok"
-                          );
-                        } else setBanner(res.error || "Failed to apply modpack.", "error");
-                      },
-                    }),
-                    el("button", {
-                      class: "btn btn-sm",
-                      text: "Copy Code",
-                      onclick: async () => {
-                        await api.util.copyText(mp.modlistCode);
-                        setBanner(`Copied "${mp.name}" DMM1: string!`, "ok");
-                      },
-                    }),
-                    el("button", {
-                      class: "btn btn-sm",
-                      text: "Open Web",
-                      onclick: () => void api.util.openExternal(`${webBase}/modpack/${encodeURIComponent(mp.slug)}`),
-                    }),
-                  ]),
-                ])
-              )
-            ),
-      ]),
-    ]);
-  }
-
   function renderShareTab() {
     const outBox = el("textarea", {
       readonly: true,
-      placeholder: "Click 'Generate Share Code' to create a DMM1:... code for all enabled mods + load order.",
+      placeholder: "Click 'Generate & Copy Share Code' to create a DMM1:... code for all enabled mods + load order.",
     });
     outBox.value = state.shareCodeOutput;
 
@@ -800,9 +896,16 @@
     });
 
     return el("div", { class: "content" }, [
+      el("div", { class: "page-header" }, [
+        el("div", {}, [
+          el("h1", { class: "page-title", text: "Share (Code & .zip)" }),
+          el("p", { class: "page-subtitle", text: "Share exact mod lists & load order without needing a team." }),
+        ]),
+      ]),
+
       el("div", { class: "grid-2" }, [
         el("div", { class: "panel" }, [
-          el("h2", { text: "Export Modpack Code (No Team Needed)" }),
+          el("h3", { text: "Export Modpack Code" }),
           el("button", {
             class: "btn btn-primary",
             text: "Generate & Copy Share Code",
@@ -815,7 +918,7 @@
           outBox,
         ]),
         el("div", { class: "panel" }, [
-          el("h2", { text: "Export / Import .zip Bundle" }),
+          el("h3", { text: "Export / Import .zip Bundle" }),
           el("p", { class: "muted", text: "Bundles modpack.json plus your enabled local/bundled mod folders into a standard .zip." }),
           el("div", { class: "row" }, [
             el("button", {
@@ -853,7 +956,7 @@
       ]),
 
       el("div", { class: "panel" }, [
-        el("h2", { text: "Import From Code (DMM1: or CKMODS1:)" }),
+        el("h3", { text: "Import From Code (DMM1: or CKMODS1:)" }),
         inBox,
         el("div", { class: "row" }, [
           el("button", {
@@ -877,7 +980,7 @@
               else {
                 state.scan = res.scan;
                 setBanner(
-                  `Applied code! Queued ${res.applied.queuedSteamIds.length} Steam mod(s) for pre-launch download & installed ${res.applied.installedBundled.length} bundle(s).`,
+                  `Applied code! Queued ${res.applied.queuedSteamIds.length} Steam mod(s) & installed ${res.applied.installedBundled.length} bundle(s).`,
                   "ok"
                 );
               }
@@ -904,11 +1007,16 @@
     }
 
     const tabs = [
-      { id: "mods", label: "Mods & Load Order" },
-      { id: "modpacks", label: "Modpacks" },
-      { id: "teams", label: "Teams & Sync" },
-      { id: "friends", label: "Friends" },
-      { id: "share", label: "Share (Code / .zip)" },
+      { id: "mods", label: "Mods & Order", icon: "cube" },
+      {
+        id: "modpacks",
+        label: "Modpacks",
+        icon: "layers",
+        pill: state.session.loggedIn ? `${state.myPackCount}/${state.myModpackLimit}` : null,
+      },
+      { id: "teams", label: "Teams & Sync", icon: "users" },
+      { id: "friends", label: "Friends", icon: "user" },
+      { id: "share", label: "Share / .zip", icon: "share" },
     ];
 
     const issueCount = state.scan
@@ -917,80 +1025,122 @@
         state.scan.diagnostics.incompatibilities.length
       : 0;
 
+    const userName = state.session.user?.username
+      ? `@${state.session.user.username}`
+      : state.session.user?.name || "Offline";
+
     root.appendChild(
       el("div", { class: "shell" }, [
-        el("header", { class: "topbar" }, [
+        el("aside", { class: "sidebar" }, [
           el("div", { class: "brand" }, [
-            el("span", { text: "Daisy Mod Manager" }),
-            el("span", { class: "badge badge-blue", text: "Core Keeper" }),
+            el("div", { class: "brand-mark", text: "D" }),
+            el("div", { class: "brand-meta" }, [
+              el("span", { class: "brand-title", text: "Daisy Mod Mgr" }),
+              el("span", { class: "brand-sub", text: "v0.2.0 • Core Keeper" }),
+            ]),
           ]),
-          el("div", { class: "topbar-actions" }, [
-            state.session.loggedIn
-              ? el("span", { class: "badge badge-ok", text: `@${state.session.user?.username || state.session.user?.name}` })
-              : el("span", { class: "badge badge-warn", text: "OFFLINE" }),
-            el("button", {
-              class: "btn btn-sm",
-              text: state.session.loggedIn ? "Sign out" : "Sign in",
-              onclick: async () => {
-                if (state.session.loggedIn) {
-                  await api.auth.logout();
-                  state.session = { loggedIn: false, user: null };
+
+          el(
+            "nav",
+            { class: "nav-list", "aria-label": "Main navigation" },
+            tabs.map((t) =>
+              el(
+                "button",
+                {
+                  class: `nav-item ${state.activeTab === t.id ? "active" : ""}`,
+                  onclick: () => {
+                    state.activeTab = t.id;
+                    if (t.id === "modpacks") {
+                      void refreshPublicModpacks();
+                      if (state.session.loggedIn) void refreshSocial();
+                    } else {
+                      render();
+                    }
+                  },
+                },
+                [
+                  el("span", { class: "nav-item-left" }, [iconEl(t.icon), el("span", { text: t.label })]),
+                  t.pill ? el("span", { class: "badge", text: t.pill }) : null,
+                ]
+              )
+            )
+          ),
+
+          el("div", { class: "sidebar-spacer" }),
+
+          el("div", { class: "sidebar-footer" }, [
+            el("span", { class: "sidebar-label", text: "Theme" }),
+            renderThemeSwitcher(),
+
+            el("div", { class: "profile-chip" }, [
+              el("div", { class: "profile-info" }, [
+                el("div", { class: "profile-avatar", text: userName.replace(/^@/, "").charAt(0).toUpperCase() || "D" }),
+                el("div", { style: "min-width:0" }, [
+                  el("div", { class: "profile-name", text: userName }),
+                  el("div", { class: "profile-sub", text: state.session.loggedIn ? "Google connected" : "Local mode" }),
+                ]),
+              ]),
+              el("button", {
+                class: "btn btn-sm btn-ghost",
+                text: state.session.loggedIn ? "Out" : "In",
+                title: state.session.loggedIn ? "Sign out" : "Sign in",
+                onclick: async () => {
+                  if (state.session.loggedIn) {
+                    await api.auth.logout();
+                    state.session = { loggedIn: false, user: null };
+                  }
                   state.offlineMode = false;
                   render();
-                } else {
-                  state.offlineMode = false;
-                  render();
-                }
+                },
+              }),
+            ]),
+
+            el(
+              "button",
+              {
+                class: "btn btn-primary btn-launch",
+                onclick: async () => {
+                  await api.mods.launchGame();
+                  setBanner("Launching Core Keeper via Steam...", "ok");
+                },
               },
-            }),
-            el("button", {
-              class: "btn btn-primary",
-              text: issueCount > 0 ? `Launch Game (${issueCount} warning)` : "Launch Game",
-              onclick: async () => {
-                await api.mods.launchGame();
-                setBanner("Launching Core Keeper via Steam...", "ok");
-              },
-            }),
+              [
+                iconEl("play"),
+                el("span", {
+                  text: issueCount > 0 ? `Launch (${issueCount} warn)` : "Launch Core Keeper",
+                }),
+              ]
+            ),
           ]),
         ]),
-        el(
-          "nav",
-          { class: "tabs" },
-          tabs.map((t) =>
-            el("button", {
-              class: `tab ${state.activeTab === t.id ? "active" : ""}`,
-              text: t.label,
-              onclick: () => {
-                state.activeTab = t.id;
-                if (t.id === "modpacks") {
-                  void refreshPublicModpacks();
-                  if (state.session.loggedIn) void refreshSocial();
-                } else {
-                  render();
-                }
-              },
-            })
-          )
-        ),
-        state.banner
-          ? el("div", { class: "content", style: "padding-bottom:0" }, [
-              el("div", { class: `banner ${state.banner.tone}`, text: state.banner.text }),
-            ])
-          : null,
-        state.activeTab === "mods"
-          ? renderModsTab()
-          : state.activeTab === "modpacks"
-            ? renderModpacksTab()
-            : state.activeTab === "teams"
-              ? renderTeamsTab()
-              : state.activeTab === "friends"
-                ? renderFriendsTab()
-                : renderShareTab(),
+
+        el("main", { class: "workspace" }, [
+          state.banner
+            ? el("div", { class: "content", style: "padding-bottom:0;margin-bottom:10px" }, [
+                el("div", { class: `banner ${state.banner.tone}`, text: state.banner.text }),
+              ])
+            : null,
+          state.activeTab === "mods"
+            ? renderModsTab()
+            : state.activeTab === "modpacks"
+              ? renderModpacksTab()
+              : state.activeTab === "teams"
+                ? renderTeamsTab()
+                : state.activeTab === "friends"
+                  ? renderFriendsTab()
+                  : renderShareTab(),
+        ]),
       ])
     );
   }
 
   async function boot() {
+    if (api.settings?.getTheme) {
+      const savedTheme = await api.settings.getTheme().catch(() => "trans");
+      applyTheme(savedTheme);
+    } else {
+      applyTheme("trans");
+    }
     state.session = await api.auth.getSession();
     render();
     if (state.session.loggedIn) {

@@ -47,6 +47,10 @@ contextBridge.exposeInMainWorld("daisyModApi", {
     delete: (id) => ipcRenderer.invoke("modpacks:delete", id),
     apply: (modpack) => ipcRenderer.invoke("modpacks:apply", modpack),
   },
+  settings: {
+    getTheme: () => ipcRenderer.invoke("settings:getTheme"),
+    setTheme: (theme) => ipcRenderer.invoke("settings:setTheme", theme),
+  },
   util: {
     openExternal: (url) => ipcRenderer.invoke("util:openExternal", url),
     copyText: (text) => ipcRenderer.invoke("util:copyText", text),

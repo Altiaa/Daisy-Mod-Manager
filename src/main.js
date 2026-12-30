@@ -9,6 +9,10 @@ function getStatePath() {
   return path.join(app.getPath("userData"), "daisy-mod-manager-state.json");
 }
 
+function normalizeTheme(raw) {
+  return raw === "forest" || raw === "boring" || raw === "trans" ? raw : "trans";
+}
+
 function loadState() {
   try {
     const p = getStatePath();
@@ -20,6 +24,7 @@ function loadState() {
         user: parsed.user || null,
         selectedGameId: parsed.selectedGameId || "core-keeper",
         pathOverrides: parsed.pathOverrides || {},
+        theme: normalizeTheme(parsed.theme),
       };
     }
   } catch {
@@ -31,6 +36,7 @@ function loadState() {
     user: null,
     selectedGameId: "core-keeper",
     pathOverrides: {},
+    theme: "trans",
   };
 }
 
@@ -149,6 +155,15 @@ async function initCore() {
 }
 
 function registerIpc() {
+  // ---- Settings (Theme Persistence) ----
+  ipcMain.handle("settings:getTheme", () => normalizeTheme(loadState().theme));
+  ipcMain.handle("settings:setTheme", (_e, theme) => {
+    const safe = normalizeTheme(theme);
+    const s = loadState();
+    saveState({ ...s, theme: safe });
+    return { ok: true, theme: safe };
+  });
+
   // ---- Auth ----
   ipcMain.handle("auth:getSession", () => {
     const s = loadState();
@@ -518,11 +533,11 @@ function registerIpc() {
 
 function createWindow() {
   mainWindow = new BrowserWindow({
-    width: 1120,
-    height: 760,
-    minWidth: 880,
-    minHeight: 620,
-    backgroundColor: "#0f1117",
+    width: 1200,
+    height: 780,
+    minWidth: 940,
+    minHeight: 640,
+    backgroundColor: "#11131a",
     title: "Daisy Mod Manager",
     webPreferences: {
       preload: path.join(__dirname, "preload.js"),
