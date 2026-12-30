@@ -1,0 +1,4 @@
+DAISY_MOD_MANAGER - ALPHA.0.1.0
+
+Global Goal:
+Have a running and working Windows Electron Mod Manager (Core Keeper first, extensible adapter architecture) that logs in with Google via mod.daisy-logs.zip, manages friends & teams, synchronizes mods and adjustable load order, installs WorkshopAutoSync exclusively, detects conflicts/dependencies/updates, and exports/imports .zip bundles and DMM1 shareable codes.

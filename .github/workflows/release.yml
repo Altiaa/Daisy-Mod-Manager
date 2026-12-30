@@ -1,0 +1,66 @@
+name: Build and Release Daisy Mod Manager
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to upload artifacts to (e.g. v0.1.0)"
+        required: false
+        default: "v0.1.0"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            script: package:win
+            artifact: release/DaisyModManager-Setup.exe
+          - os: macos-latest
+            script: package:mac
+            artifact: release/DaisyModManager-mac.dmg
+          - os: ubuntu-latest
+            script: package:linux
+            artifact: release/DaisyModManager-linux.AppImage
+
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: "false"
+      GH_TOKEN: ${{ github.token }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Run unit tests
+        run: npm test
+
+      - name: Build installer
+        run: npm run ${{ matrix.script }}
+
+      - name: Upload installer to GitHub Release
+        shell: bash
+        run: |
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+            TAG="${{ github.event.inputs.tag || 'v0.1.0' }}"
+          else
+            TAG="${GITHUB_REF_NAME}"
+          fi
+          gh release view "${TAG}" >/dev/null 2>&1 || gh release create "${TAG}" --title "Daisy Mod Manager ${TAG}" --notes "Automated release builds for Windows (.exe), macOS (.dmg), and Linux (.AppImage)."
+          gh release upload "${TAG}" "${{ matrix.artifact }}" --clobber

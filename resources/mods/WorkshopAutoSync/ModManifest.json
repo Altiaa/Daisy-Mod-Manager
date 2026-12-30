@@ -1,0 +1,38 @@
+{
+  "guid": "d4a7c1e9f0b24831a5d6e8f2c1b09472",
+  "name": "WorkshopAutoSync",
+  "version": "1.0.0",
+  "displayName": "Workshop Auto-Sync",
+  "skipSafetyChecks": true,
+  "disableScripts": false,
+  "accessesExtraAssemblies": true,
+  "disableHarmonyPatching": false,
+  "requiredOn": 0,
+  "files": [
+    {
+      "path": "Scripts/ModCodeCodec.cs",
+      "guid": "1f3a5c7e9b0d4268a1c3e5f7092b4d68"
+    },
+    {
+      "path": "Scripts/WorkshopSyncCoordinator.cs",
+      "guid": "2e4b6d8f0a1c4379b2d4f6a8103c5e79"
+    },
+    {
+      "path": "Scripts/AutoRejoinController.cs",
+      "guid": "3d5c7e9a1b2d4480c3e5a7b9214d6f80"
+    },
+    {
+      "path": "Scripts/WorkshopSyncPatches.cs",
+      "guid": "4c6d8f0b2c3e4591d4f6b8c0325e7a91"
+    },
+    {
+      "path": "Scripts/WorkshopSyncOverlay.cs",
+      "guid": "5b7e9a1c3d4f4602e5a7c9d1436f8b02"
+    },
+    {
+      "path": "Scripts/WorkshopAutoSyncMod.cs",
+      "guid": "6a8f0b2d4e5a4713f6b8d0e2547a9c13"
+    }
+  ],
+  "dependencies": []
+}

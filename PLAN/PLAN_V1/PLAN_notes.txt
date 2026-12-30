@@ -1,0 +1,2 @@
+PLAN_V1 Notes — Daisy Mod Manager
+- 2026-12-30: Initialized Phase 2 & 3 (strictly isolated verification in os.tmpdir(); never modifies real Core Keeper install).

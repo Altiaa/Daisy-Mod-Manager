@@ -1,0 +1,22 @@
+{
+  "id": "engineer-pack-bundle",
+  "name": "IndustryLib_by_Daisy + Engineer_by_Daisy",
+  "displayName": "IndustryLib + Engineer by Daisy (Bundled)",
+  "version": "0.1.0-alpha",
+  "gameId": "core-keeper",
+  "wikiUrl": "https://wiki.daisy-logs.zip",
+  "note": "Bundled into one mod for now. Visit wiki.daisy-logs.zip for full docs, blueprints, and Lua/Blocks guides.",
+  "bundledMods": [
+    {
+      "id": "industrylib-by-daisy",
+      "name": "IndustryLib_by_Daisy",
+      "role": "dependency-library"
+    },
+    {
+      "id": "engineer-by-daisy",
+      "name": "Engineer_by_Daisy",
+      "role": "content-pack",
+      "requires": ["industrylib-by-daisy"]
+    }
+  ]
+}

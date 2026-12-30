@@ -1,0 +1,68 @@
+{
+  "name": "daisy-mod-manager",
+  "version": "0.1.0",
+  "description": "Daisy Mod Manager — Sync Core Keeper mods & load order with friends/teams, save & share Modpacks, auto-categorize, detect conflicts, export codes/.zip, and install WorkshopAutoSync.",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test tests/*.test.mjs",
+    "package:dir": "electron-builder --win dir --x64",
+    "package:win": "electron-builder --win nsis --x64",
+    "package:mac": "electron-builder --mac dmg",
+    "package:linux": "electron-builder --linux AppImage"
+  },
+  "keywords": [
+    "daisy-logs",
+    "by-daisy",
+    "core-keeper",
+    "mod-manager",
+    "electron"
+  ],
+  "author": "Daisy (daisy-logs.zip)",
+  "license": "MIT",
+  "devDependencies": {
+    "electron": "^35.2.1",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "zip.daisylogs.modmanager",
+    "productName": "DaisyModManager",
+    "directories": {
+      "output": "release"
+    },
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "artifactName": "DaisyModManager-Setup.exe",
+      "signAndEditExecutable": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Daisy Mod Manager"
+    },
+    "mac": {
+      "target": [
+        "dmg"
+      ],
+      "artifactName": "DaisyModManager-mac.dmg",
+      "category": "public.app-category.games"
+    },
+    "linux": {
+      "target": [
+        "AppImage"
+      ],
+      "artifactName": "DaisyModManager-linux.AppImage",
+      "category": "Game"
+    },
+    "files": [
+      "src/**/*",
+      "resources/**/*",
+      "package.json"
+    ]
+  }
+}
