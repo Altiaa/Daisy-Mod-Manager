@@ -57,6 +57,8 @@ export function createCloudClient({
       }),
     joinGroup: (groupId) =>
       request(`/api/groups/${encodeURIComponent(groupId)}/join`, { method: "POST" }),
+    declineGroupInvite: (groupId) =>
+      request(`/api/groups/${encodeURIComponent(groupId)}/decline`, { method: "POST" }),
     leaveGroup: (groupId) =>
       request(`/api/groups/${encodeURIComponent(groupId)}/leave`, { method: "DELETE" }),
     getGroupSync: (groupId) =>

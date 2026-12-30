@@ -315,6 +315,9 @@ function registerIpc() {
     getCloudClient(loadState()).inviteToGroup(groupId, username)
   );
   ipcMain.handle("groups:join", async (_e, groupId) => getCloudClient(loadState()).joinGroup(groupId));
+  ipcMain.handle("groups:decline", async (_e, groupId) =>
+    getCloudClient(loadState()).declineGroupInvite(groupId)
+  );
   ipcMain.handle("groups:leave", async (_e, groupId) => getCloudClient(loadState()).leaveGroup(groupId));
 
   ipcMain.handle("groups:pushSync", async (_e, groupId) => {

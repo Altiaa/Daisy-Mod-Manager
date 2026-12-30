@@ -671,6 +671,8 @@
     }
 
     const nameInput = el("input", { class: "input", placeholder: "New team name (e.g. Core Squad)" });
+    const pendingTeams = state.groups.filter((g) => g.myStatus === "invited");
+    const activeTeams = state.groups.filter((g) => g.myStatus !== "invited");
 
     return el("div", { class: "content" }, [
       el("div", { class: "page-header" }, [
@@ -679,6 +681,63 @@
           el("p", { class: "page-subtitle", text: "Recommended way to keep every friend on the exact same mod list & load order." }),
         ]),
         el("button", { class: "btn btn-sm", text: "Refresh", onclick: () => void refreshSocial() }),
+      ]),
+
+      el("div", { class: "panel" }, [
+        el("div", { class: "panel-header" }, [
+          el("h3", { text: `Pending Team Invites (${pendingTeams.length})` }),
+          pendingTeams.length > 0
+            ? el("span", { class: "badge badge-secondary", text: `${pendingTeams.length} ACTION NEEDED` })
+            : null,
+        ]),
+        pendingTeams.length === 0
+          ? el("div", { class: "muted", text: "No pending team invites right now." })
+          : el(
+              "div",
+              { class: "mod-list" },
+              pendingTeams.map((g) =>
+                el("div", { class: "mod-row", style: "grid-template-columns:1fr auto" }, [
+                  el("div", {}, [
+                    el("div", { class: "mod-title" }, [
+                      el("span", { text: g.name }),
+                      el("span", { class: "badge badge-secondary", text: "INVITED" }),
+                    ]),
+                    el("div", {
+                      class: "mod-meta",
+                      text: `${g.gameId} • Members: ${(g.members || []).map((m) => `@${m.username}`).join(", ")}`,
+                    }),
+                  ]),
+                  el("div", { class: "row" }, [
+                    el("button", {
+                      class: "btn btn-sm btn-primary",
+                      text: "Accept & Join",
+                      onclick: async () => {
+                        try {
+                          await api.groups.join(g.id);
+                          setBanner(`Joined team "${g.name}"!`, "ok");
+                          await refreshSocial();
+                        } catch (err) {
+                          setBanner(`Could not join team: ${err.message}`, "error");
+                        }
+                      },
+                    }),
+                    el("button", {
+                      class: "btn btn-sm btn-danger",
+                      text: "Decline",
+                      onclick: async () => {
+                        try {
+                          await api.groups.decline(g.id);
+                          setBanner(`Declined invite to "${g.name}".`, "ok");
+                          await refreshSocial();
+                        } catch (err) {
+                          setBanner(`Could not decline invite: ${err.message}`, "error");
+                        }
+                      },
+                    }),
+                  ]),
+                ])
+              )
+            ),
       ]),
 
       el("div", { class: "panel" }, [
@@ -701,91 +760,104 @@
         ]),
       ]),
 
-      state.groups.length === 0
-        ? el("div", { class: "panel muted", text: "No teams yet. Create one above or wait for a friend to invite you." })
+      activeTeams.length === 0
+        ? el("div", { class: "panel muted", text: "No active teams yet. Create one above or accept a pending invite." })
         : el(
             "div",
             { class: "mod-list" },
-            state.groups.map((g) => {
+            activeTeams.map((g) => {
               const inviteInput = el("input", { class: "input", placeholder: "@username to invite" });
+              const memberNames = new Set((g.members || []).map((m) => (m.username || "").toLowerCase()));
+              const invitableFriends = (state.friends.friends || []).filter(
+                (f) => !memberNames.has((f.username || "").toLowerCase())
+              );
               return el("div", { class: "panel" }, [
                 el("div", { class: "panel-header" }, [
                   el("h3", { text: `${g.name} (rev ${g.syncRevision})` }),
-                  el("span", {
-                    class: `badge ${g.myStatus === "active" ? "badge-ok" : "badge-warn"}`,
-                    text: g.myStatus.toUpperCase(),
-                  }),
+                  el("span", { class: "badge badge-ok", text: "ACTIVE" }),
                 ]),
                 el("div", {
                   class: "muted",
                   text: `Members: ${(g.members || []).map((m) => `@${m.username}${m.status === "invited" ? " (invited)" : ""}`).join(", ")}`,
                 }),
-                g.myStatus === "invited"
+                el("div", { class: "row" }, [
+                  el("button", {
+                    class: "btn btn-primary",
+                    text: "Push My Mods & Order",
+                    onclick: async () => {
+                      try {
+                        const res = await api.groups.pushSync(g.id);
+                        setBanner(`Pushed ${res.mods.length} mods (rev ${res.revision}) to ${g.name}.`, "ok");
+                        await refreshSocial();
+                      } catch (err) {
+                        setBanner(err.message, "error");
+                      }
+                    },
+                  }),
+                  el("button", {
+                    class: "btn",
+                    text: "Synchronize From Team",
+                    onclick: async () => {
+                      try {
+                        const res = await api.groups.pullAndApplySync(g.id);
+                        state.scan = res.scan;
+                        setBanner(
+                          `Synced ${g.name} (rev ${res.revision}). Queued ${res.applied.queuedSteamIds.length} Steam mod(s) & installed ${res.applied.installedBundled.length} bundle(s).`,
+                          "ok"
+                        );
+                      } catch (err) {
+                        setBanner(err.message, "error");
+                      }
+                    },
+                  }),
+                  inviteInput,
+                  el("button", {
+                    class: "btn btn-sm",
+                    text: "Invite",
+                    onclick: async () => {
+                      try {
+                        await api.groups.invite(g.id, inviteInput.value.trim().replace(/^@/, ""));
+                        setBanner(`Invited @${inviteInput.value.trim().replace(/^@/, "")} to ${g.name}.`, "ok");
+                        await refreshSocial();
+                      } catch (err) {
+                        setBanner(err.message, "error");
+                      }
+                    },
+                  }),
+                  el("button", {
+                    class: "btn btn-sm btn-danger",
+                    text: "Leave",
+                    onclick: async () => {
+                      try {
+                        await api.groups.leave(g.id);
+                        setBanner(`Left ${g.name}.`, "ok");
+                        await refreshSocial();
+                      } catch (err) {
+                        setBanner(err.message, "error");
+                      }
+                    },
+                  }),
+                ]),
+                invitableFriends.length > 0
                   ? el("div", { class: "row" }, [
-                      el("button", {
-                        class: "btn btn-primary",
-                        text: "Join Team",
-                        onclick: async () => {
-                          await api.groups.join(g.id);
-                          setBanner(`Joined ${g.name}!`, "ok");
-                          await refreshSocial();
-                        },
-                      }),
+                      el("span", { class: "muted", text: "Quick invite:" }),
+                      ...invitableFriends.map((f) =>
+                        el("button", {
+                          class: "btn btn-sm",
+                          text: `+ @${f.username}`,
+                          onclick: async () => {
+                            try {
+                              await api.groups.invite(g.id, f.username);
+                              setBanner(`Invited @${f.username} to ${g.name}.`, "ok");
+                              await refreshSocial();
+                            } catch (err) {
+                              setBanner(err.message, "error");
+                            }
+                          },
+                        })
+                      ),
                     ])
-                  : el("div", { class: "row" }, [
-                      el("button", {
-                        class: "btn btn-primary",
-                        text: "Push My Mods & Order",
-                        onclick: async () => {
-                          try {
-                            const res = await api.groups.pushSync(g.id);
-                            setBanner(`Pushed ${res.mods.length} mods (rev ${res.revision}) to ${g.name}.`, "ok");
-                            await refreshSocial();
-                          } catch (err) {
-                            setBanner(err.message, "error");
-                          }
-                        },
-                      }),
-                      el("button", {
-                        class: "btn",
-                        text: "Synchronize From Team",
-                        onclick: async () => {
-                          try {
-                            const res = await api.groups.pullAndApplySync(g.id);
-                            state.scan = res.scan;
-                            setBanner(
-                              `Synced ${g.name} (rev ${res.revision}). Queued ${res.applied.queuedSteamIds.length} Steam mod(s) & installed ${res.applied.installedBundled.length} bundle(s).`,
-                              "ok"
-                            );
-                          } catch (err) {
-                            setBanner(err.message, "error");
-                          }
-                        },
-                      }),
-                      inviteInput,
-                      el("button", {
-                        class: "btn btn-sm",
-                        text: "Invite",
-                        onclick: async () => {
-                          try {
-                            await api.groups.invite(g.id, inviteInput.value.trim().replace(/^@/, ""));
-                            setBanner(`Invited @${inviteInput.value.trim()} to ${g.name}.`, "ok");
-                            await refreshSocial();
-                          } catch (err) {
-                            setBanner(err.message, "error");
-                          }
-                        },
-                      }),
-                      el("button", {
-                        class: "btn btn-sm btn-danger",
-                        text: "Leave",
-                        onclick: async () => {
-                          await api.groups.leave(g.id);
-                          setBanner(`Left ${g.name}.`, "ok");
-                          await refreshSocial();
-                        },
-                      }),
-                    ]),
+                  : null,
               ]);
             })
           ),
@@ -803,11 +875,68 @@
     }
 
     const inviteInput = el("input", { class: "input", placeholder: "Friend username (e.g. maya)" });
+    const incoming = state.friends.incomingRequests || [];
+    const outgoing = state.friends.outgoingRequests || [];
     return el("div", { class: "content" }, [
       el("div", { class: "page-header" }, [
         el("h1", { class: "page-title", text: "Friends" }),
         el("button", { class: "btn btn-sm", text: "Refresh", onclick: () => void refreshSocial() }),
       ]),
+
+      el("div", { class: "panel" }, [
+        el("div", { class: "panel-header" }, [
+          el("h3", { text: `Incoming Friend Invites (${incoming.length})` }),
+          incoming.length > 0
+            ? el("span", { class: "badge badge-secondary", text: `${incoming.length} ACTION NEEDED` })
+            : null,
+        ]),
+        incoming.length === 0
+          ? el("div", { class: "muted", text: "No pending friend invites right now." })
+          : el(
+              "div",
+              { class: "mod-list" },
+              incoming.map((r) =>
+                el("div", { class: "mod-row", style: "grid-template-columns:1fr auto" }, [
+                  el("div", {}, [
+                    el("div", { class: "mod-title" }, [
+                      el("span", { text: `@${r.username}` }),
+                      el("span", { class: "badge badge-secondary", text: "PENDING" }),
+                    ]),
+                    el("div", { class: "mod-meta", text: r.displayName || "Friend request" }),
+                  ]),
+                  el("div", { class: "row" }, [
+                    el("button", {
+                      class: "btn btn-sm btn-primary",
+                      text: "Accept",
+                      onclick: async () => {
+                        try {
+                          await api.friends.respond(r.id, "accept");
+                          setBanner(`Accepted friend request from @${r.username}!`, "ok");
+                          await refreshSocial();
+                        } catch (err) {
+                          setBanner(`Could not accept request: ${err.message}`, "error");
+                        }
+                      },
+                    }),
+                    el("button", {
+                      class: "btn btn-sm btn-danger",
+                      text: "Decline",
+                      onclick: async () => {
+                        try {
+                          await api.friends.respond(r.id, "decline");
+                          setBanner(`Declined friend request from @${r.username}.`, "ok");
+                          await refreshSocial();
+                        } catch (err) {
+                          setBanner(`Could not decline request: ${err.message}`, "error");
+                        }
+                      },
+                    }),
+                  ]),
+                ])
+              )
+            ),
+      ]),
+
       el("div", { class: "panel" }, [
         el("h3", { text: "Add Friend by Username" }),
         el("div", { class: "row" }, [
@@ -818,6 +947,7 @@
             onclick: async () => {
               try {
                 const res = await api.friends.invite(inviteInput.value.trim().replace(/^@/, ""));
+                inviteInput.value = "";
                 setBanner(`Friend request ${res.status} for @${res.username}.`, "ok");
                 await refreshSocial();
               } catch (err) {
@@ -828,29 +958,13 @@
         ]),
       ]),
 
-      state.friends.incomingRequests?.length
+      outgoing.length > 0
         ? el("div", { class: "panel" }, [
-            el("h3", { text: "Incoming Requests" }),
-            ...state.friends.incomingRequests.map((r) =>
-              el("div", { class: "row" }, [
-                el("span", { text: `@${r.username} (${r.displayName})` }),
-                el("button", {
-                  class: "btn btn-sm btn-primary",
-                  text: "Accept",
-                  onclick: async () => {
-                    await api.friends.respond(r.id, "accept");
-                    await refreshSocial();
-                  },
-                }),
-                el("button", {
-                  class: "btn btn-sm btn-danger",
-                  text: "Decline",
-                  onclick: async () => {
-                    await api.friends.respond(r.id, "decline");
-                    await refreshSocial();
-                  },
-                }),
-              ])
+            el("h3", { text: `Sent (Pending Acceptance) (${outgoing.length})` }),
+            el(
+              "div",
+              { class: "row" },
+              outgoing.map((r) => el("span", { class: "badge", text: `@${r.username} • Pending` }))
             ),
           ])
         : null,
@@ -869,8 +983,13 @@
                     class: "btn btn-sm btn-danger",
                     text: "Remove",
                     onclick: async () => {
-                      await api.friends.remove(f.username);
-                      await refreshSocial();
+                      try {
+                        await api.friends.remove(f.username);
+                        setBanner(`Removed @${f.username}.`, "ok");
+                        await refreshSocial();
+                      } catch (err) {
+                        setBanner(err.message, "error");
+                      }
                     },
                   }),
                 ])
@@ -1006,6 +1125,9 @@
       return;
     }
 
+    const pendingFriendCount = state.friends.incomingRequests?.length || 0;
+    const pendingTeamCount = state.groups.filter((g) => g.myStatus === "invited").length;
+
     const tabs = [
       { id: "mods", label: "Mods & Order", icon: "cube" },
       {
@@ -1014,8 +1136,20 @@
         icon: "layers",
         pill: state.session.loggedIn ? `${state.myPackCount}/${state.myModpackLimit}` : null,
       },
-      { id: "teams", label: "Teams & Sync", icon: "users" },
-      { id: "friends", label: "Friends", icon: "user" },
+      {
+        id: "teams",
+        label: "Teams & Sync",
+        icon: "users",
+        pill: pendingTeamCount > 0 ? `${pendingTeamCount}` : null,
+        pillTone: "badge-secondary",
+      },
+      {
+        id: "friends",
+        label: "Friends",
+        icon: "user",
+        pill: pendingFriendCount > 0 ? `${pendingFriendCount}` : null,
+        pillTone: "badge-secondary",
+      },
       { id: "share", label: "Share / .zip", icon: "share" },
     ];
 
@@ -1053,6 +1187,9 @@
                     if (t.id === "modpacks") {
                       void refreshPublicModpacks();
                       if (state.session.loggedIn) void refreshSocial();
+                    } else if (t.id === "teams" || t.id === "friends") {
+                      if (state.session.loggedIn) void refreshSocial();
+                      render();
                     } else {
                       render();
                     }
@@ -1060,7 +1197,7 @@
                 },
                 [
                   el("span", { class: "nav-item-left" }, [iconEl(t.icon), el("span", { text: t.label })]),
-                  t.pill ? el("span", { class: "badge", text: t.pill }) : null,
+                  t.pill ? el("span", { class: `badge ${t.pillTone || ""}`, text: t.pill }) : null,
                 ]
               )
             )
@@ -1115,6 +1252,37 @@
         ]),
 
         el("main", { class: "workspace" }, [
+          state.session.loggedIn && (pendingFriendCount > 0 || pendingTeamCount > 0)
+            ? el("div", { class: "content", style: "padding-bottom:0;margin-bottom:10px" }, [
+                el("div", { class: "banner warn row", style: "justify-content:space-between" }, [
+                  el("span", {
+                    text: `Pending invites: ${pendingFriendCount} friend request(s), ${pendingTeamCount} team invite(s).`,
+                  }),
+                  el("div", { class: "row" }, [
+                    pendingFriendCount > 0
+                      ? el("button", {
+                          class: "btn btn-sm btn-primary",
+                          text: "View Friend Invites",
+                          onclick: () => {
+                            state.activeTab = "friends";
+                            void refreshSocial();
+                          },
+                        })
+                      : null,
+                    pendingTeamCount > 0
+                      ? el("button", {
+                          class: "btn btn-sm btn-primary",
+                          text: "View Team Invites",
+                          onclick: () => {
+                            state.activeTab = "teams";
+                            void refreshSocial();
+                          },
+                        })
+                      : null,
+                  ]),
+                ]),
+              ])
+            : null,
           state.banner
             ? el("div", { class: "content", style: "padding-bottom:0;margin-bottom:10px" }, [
                 el("div", { class: `banner ${state.banner.tone}`, text: state.banner.text }),
@@ -1146,6 +1314,12 @@
     if (state.session.loggedIn) {
       await Promise.all([refreshMods(), refreshSocial()]);
     }
+    window.addEventListener("focus", () => {
+      if (state.session.loggedIn) void refreshSocial();
+    });
+    setInterval(() => {
+      if (state.session.loggedIn) void refreshSocial();
+    }, 20000);
   }
 
   void boot();

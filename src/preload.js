@@ -28,6 +28,7 @@ contextBridge.exposeInMainWorld("daisyModApi", {
     create: (name, gameId) => ipcRenderer.invoke("groups:create", { name, gameId }),
     invite: (groupId, username) => ipcRenderer.invoke("groups:invite", { groupId, username }),
     join: (groupId) => ipcRenderer.invoke("groups:join", groupId),
+    decline: (groupId) => ipcRenderer.invoke("groups:decline", groupId),
     leave: (groupId) => ipcRenderer.invoke("groups:leave", groupId),
     pushSync: (groupId) => ipcRenderer.invoke("groups:pushSync", groupId),
     pullAndApplySync: (groupId) => ipcRenderer.invoke("groups:pullAndApplySync", groupId),
